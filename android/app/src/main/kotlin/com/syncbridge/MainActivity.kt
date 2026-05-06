@@ -11,9 +11,11 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         
-        // 1. Register Clipboard Plugin
+        // 1. Register Plugins
         try {
             flutterEngine.plugins.add(ClipboardPlugin())
+            flutterEngine.plugins.add(NotificationPlugin())
+            flutterEngine.plugins.add(RemoteCommandPlugin())
         } catch (e: Exception) {}
 
         // 2. Handle Keepalive Service Control

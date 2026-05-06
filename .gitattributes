@@ -1,0 +1,5 @@
+# Ignore scaffold directories for language stats
+web/** linguist-detectable=false
+linux/** linguist-detectable=false
+macos/** linguist-detectable=false
+windows/** linguist-detectable=false
