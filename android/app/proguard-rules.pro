@@ -1,0 +1,6 @@
+-keep class com.syncbridge.ClipboardMonitorService { *; }
+-keep class com.syncbridge.KeepaliveReceiver { *; }
+-keep class com.syncbridge.KeepaliveWorker { *; }
+-keep class com.syncbridge.KeepaliveWorkerJob { *; }
+-keep class com.syncbridge.KeepaliveService { *; }
+-keep class com.syncbridge.ClipboardPlugin { *; }
