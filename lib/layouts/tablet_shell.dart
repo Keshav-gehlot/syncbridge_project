@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app/theme.dart';
 import '../core/providers/connection_provider.dart';
+import '../core/services/websocket_server_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Nav config
@@ -48,6 +49,9 @@ class TabletShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Keep the WebSocket server alive to accept connections
+    ref.watch(websocketServerServiceProvider);
+
     final active = _activeIndex(context);
     final size = MediaQuery.sizeOf(context);
     final orientation = MediaQuery.orientationOf(context);

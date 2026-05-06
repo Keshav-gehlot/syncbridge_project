@@ -1,24 +1,15 @@
 import 'dart:io';
+import 'package:android_intent_plus/android_intent.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'vivo_compat.dart';
-import 'oneplus_compat.dart';
-
 // ─────────────────────────────────────────────────────────────────────────────
-// Enums & Value Objects
+// OemPermission — a single step in the OEM onboarding checklist
 // ─────────────────────────────────────────────────────────────────────────────
-
-enum OemType { vivo, iqoo, oneplus, samsung, stock, unknown }
 
 class OemPermission {
-  final String key; // unique id for persistence
-  final String label;
-  final String subtitle;
-  final IconData icon;
-  final Future<void> Function() open;
-
   const OemPermission({
     required this.key,
     required this.label,
@@ -26,51 +17,40 @@ class OemPermission {
     required this.icon,
     required this.open,
   });
+
+  final String key;
+  final String label;
+  final String subtitle;
+  final IconData icon;
+  final Future<void> Function() open;
 }
 
-class KeepaliveConfig {
-  final bool useAlarmManager;
-  final bool useJobScheduler;
-  final bool useWorkManager;
-  final int heartbeatIntervalMs;
+// ─────────────────────────────────────────────────────────────────────────────
+// KeepaliveConfig
+// ─────────────────────────────────────────────────────────────────────────────
 
+class KeepaliveConfig {
   const KeepaliveConfig({
-    this.useAlarmManager = false,
-    this.useJobScheduler = false,
-    this.useWorkManager = true,
-    this.heartbeatIntervalMs = 120000,
+    required this.heartbeatIntervalMs,
   });
 
-  /// Vivo/iQOO — most aggressive: alarm + workmanager at 45s
-  static const vivo = KeepaliveConfig(
-    useAlarmManager: true,
-    useJobScheduler: false,
-    useWorkManager: true,
-    heartbeatIntervalMs: 45000,
-  );
+  final int heartbeatIntervalMs;
 
-  /// OnePlus OxygenOS — job + workmanager at 60s
-  static const oneplus = KeepaliveConfig(
-    useAlarmManager: false,
-    useJobScheduler: true,
-    useWorkManager: true,
-    heartbeatIntervalMs: 60000,
-  );
+  static const stock = KeepaliveConfig(heartbeatIntervalMs: 15000);
+}
 
-  /// Stock Android — minimal: workmanager at 2 minutes
-  static const stock = KeepaliveConfig(
-    useAlarmManager: false,
-    useJobScheduler: false,
-    useWorkManager: true,
-    heartbeatIntervalMs: 120000,
-  );
+// ─────────────────────────────────────────────────────────────────────────────
+// Detected OEM manufacturer
+// ─────────────────────────────────────────────────────────────────────────────
 
-  Map<String, dynamic> toMap() => {
-        'useAlarmManager': useAlarmManager,
-        'useJobScheduler': useJobScheduler,
-        'useWorkManager': useWorkManager,
-        'heartbeatIntervalMs': heartbeatIntervalMs,
-      };
+enum DeviceOem {
+  samsung,
+  xiaomi,
+  oppo,
+  vivo,
+  oneplus,
+  huawei,
+  generic,
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -78,181 +58,231 @@ class KeepaliveConfig {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class OemCompatManager {
-  OemCompatManager._(this.oemType);
+  OemCompatManager._internal({
+    required DeviceOem oem,
+    required String brand,
+  })  : _oem = oem,
+        _brand = brand;
 
-  final OemType oemType;
+  static OemCompatManager? _instance;
 
-  // ── Detection ─────────────────────────────────────────────────────────────
+  final DeviceOem _oem;
+  final String _brand;
 
-  static Future<OemType> detectOem() async {
-    if (!Platform.isAndroid) return OemType.stock;
+  DeviceOem get oem => _oem;
+  String get brand => _brand;
+
+  // ── Singleton accessor (non-async, post-init) ───────────────────────────
+
+  static OemCompatManager get instance {
+    return _instance ??
+        OemCompatManager._internal(oem: DeviceOem.generic, brand: '');
+  }
+
+  // ── Factory constructor (async, must be called on startup) ─────────────
+
+  static Future<OemCompatManager> create() async {
+    if (_instance != null) return _instance!;
+
+    if (!Platform.isAndroid) {
+      _instance =
+          OemCompatManager._internal(oem: DeviceOem.generic, brand: 'web');
+      return _instance!;
+    }
+
     try {
-      final info = DeviceInfoPlugin();
-      final android = await info.androidInfo;
-      final mfr = android.manufacturer.toLowerCase().trim();
-      final model = android.model.toLowerCase().trim();
+      final info = await DeviceInfoPlugin().androidInfo;
+      final brand = info.brand.toLowerCase();
+      final oem = _detectOem(brand);
+      _instance = OemCompatManager._internal(oem: oem, brand: brand);
+      debugPrint('[OemCompatManager] Detected OEM: $oem (brand: $brand)');
+    } catch (e) {
+      debugPrint('[OemCompatManager] Detection failed: $e');
+      _instance =
+          OemCompatManager._internal(oem: DeviceOem.generic, brand: '');
+    }
 
-      if (mfr.contains('vivo')) {
-        // iQOO is a Vivo sub-brand — phones report "vivo" as manufacturer
-        // but model starts with "iQOO" or "V" with iQOO in the model name
-        if (model.contains('iqoo') || model.startsWith('iq')) {
-          return OemType.iqoo;
-        }
-        return OemType.vivo;
-      }
-      if (mfr == 'oneplus') return OemType.oneplus;
-      if (mfr == 'samsung') return OemType.samsung;
-      return OemType.stock;
+    return _instance!;
+  }
+
+  // ── Synchronous init alias (for non-async contexts) ────────────────────
+
+  Future<void> init() async {
+    await create();
+  }
+
+  // ── Static fallback config for pre-init use ────────────────────────────
+
+  static KeepaliveConfig stockConfig() => KeepaliveConfig.stock;
+
+  // ── Public API ─────────────────────────────────────────────────────────
+
+  bool get needsManualBatteryExemption =>
+      _oem == DeviceOem.xiaomi ||
+      _oem == DeviceOem.vivo ||
+      _oem == DeviceOem.oppo ||
+      _oem == DeviceOem.huawei;
+
+  bool get needsAutoStartPermission =>
+      _oem == DeviceOem.xiaomi ||
+      _oem == DeviceOem.oppo ||
+      _oem == DeviceOem.vivo ||
+      _oem == DeviceOem.huawei;
+
+  /// Human-readable OEM name for UI display.
+  String get displayName => oemDisplayName;
+
+  String get oemDisplayName {
+    return switch (_oem) {
+      DeviceOem.samsung  => 'Samsung',
+      DeviceOem.xiaomi   => 'Xiaomi / MIUI',
+      DeviceOem.oppo     => 'OPPO / Realme',
+      DeviceOem.vivo     => 'Vivo / iQOO',
+      DeviceOem.oneplus  => 'OnePlus / OxygenOS',
+      DeviceOem.huawei   => 'Huawei / Honor',
+      DeviceOem.generic  => 'Android',
+    };
+  }
+
+  /// Description of why background-kill is a concern on this OEM.
+  String get backgroundKillNote {
+    return switch (_oem) {
+      DeviceOem.xiaomi   =>
+        'MIUI aggressively kills background apps. Follow the steps below to keep SyncBridge alive.',
+      DeviceOem.vivo     =>
+        'Vivo / Funtouch OS restricts background services. Please grant the required permissions.',
+      DeviceOem.oppo     =>
+        'ColorOS may stop SyncBridge. Grant auto-start and battery permissions to prevent this.',
+      DeviceOem.huawei   =>
+        'EMUI / HarmonyOS restricts app activity. Configure the settings below for stable operation.',
+      DeviceOem.oneplus  =>
+        'OxygenOS may limit background apps in battery-saver mode. Follow these steps for best results.',
+      DeviceOem.samsung  =>
+        'One UI restricts deep-sleep apps. Add SyncBridge to the unrestricted apps list.',
+      DeviceOem.generic  =>
+        'Configure battery optimization settings to keep SyncBridge running in the background.',
+    };
+  }
+
+  /// Ordered checklist of permissions to guide the user through.
+  List<OemPermission> getRequiredPermissions() {
+    if (!Platform.isAndroid) return [];
+
+    final common = <OemPermission>[
+      OemPermission(
+        key: 'battery_opt',
+        label: 'Disable Battery Optimization',
+        subtitle: 'Prevents Android from killing SyncBridge when idle.',
+        icon: Icons.battery_saver_rounded,
+        open: _openBatteryOptimization,
+      ),
+    ];
+
+    if (needsAutoStartPermission) {
+      common.insert(
+        0,
+        OemPermission(
+          key: 'autostart',
+          label: 'Enable Auto-Start',
+          subtitle:
+              'Allows SyncBridge to restart automatically after reboot or being killed.',
+          icon: Icons.play_arrow_rounded,
+          open: _openAutoStart,
+        ),
+      );
+    }
+
+    if (_oem == DeviceOem.xiaomi) {
+      common.add(OemPermission(
+        key: 'miui_lock_recent',
+        label: 'Lock App in Recent Apps',
+        subtitle: 'Long-press SyncBridge in Recents → lock icon.',
+        icon: Icons.lock_clock_rounded,
+        open: () async {},
+      ));
+    }
+
+    if (_oem == DeviceOem.vivo) {
+      common.add(OemPermission(
+        key: 'vivo_background',
+        label: 'Allow Background Power Usage',
+        subtitle: 'Settings → Battery → High Background Power → SyncBridge.',
+        icon: Icons.power_settings_new_rounded,
+        open: _openBatteryOptimization,
+      ));
+    }
+
+    return common;
+  }
+
+  /// Keepalive heartbeat interval tuned per OEM aggressiveness.
+  KeepaliveConfig getKeepaliveConfig() {
+    return switch (_oem) {
+      DeviceOem.xiaomi ||
+      DeviceOem.vivo ||
+      DeviceOem.oppo ||
+      DeviceOem.huawei =>
+        const KeepaliveConfig(heartbeatIntervalMs: 8000),
+      DeviceOem.oneplus => const KeepaliveConfig(heartbeatIntervalMs: 10000),
+      _ => KeepaliveConfig.stock,
+    };
+  }
+
+  // ── Intent helpers ────────────────────────────────────────────────────
+
+  static Future<void> _openBatteryOptimization() async {
+    if (!Platform.isAndroid) return;
+    try {
+      const intent = AndroidIntent(
+        action: 'android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS',
+      );
+      await intent.launch();
     } catch (_) {
-      return OemType.unknown;
+      _openAppSettings();
     }
   }
 
-  static Future<OemCompatManager> create() async {
-    final oem = await detectOem();
-    return OemCompatManager._(oem);
+  static Future<void> _openAutoStart() async {
+    if (!Platform.isAndroid) return;
+    try {
+      const intent = AndroidIntent(
+        action: 'android.settings.APPLICATION_DETAILS_SETTINGS',
+      );
+      await intent.launch();
+    } catch (_) {
+      _openAppSettings();
+    }
   }
 
-  static OemCompatManager stockConfig() => OemCompatManager._(OemType.stock);
-
-  // ── Display helpers ───────────────────────────────────────────────────────
-
-  String get displayName {
-    return switch (oemType) {
-      OemType.vivo => 'Vivo',
-      OemType.iqoo => 'iQOO',
-      OemType.oneplus => 'OnePlus',
-      OemType.samsung => 'Samsung',
-      OemType.stock => 'Android',
-      OemType.unknown => 'Your Device',
-    };
+  static void _openAppSettings() {
+    const AndroidIntent(
+      action: 'android.settings.APPLICATION_DETAILS_SETTINGS',
+    ).launch();
   }
 
-  String get backgroundKillNote {
-    return switch (oemType) {
-      OemType.vivo || OemType.iqoo =>
-        'OriginOS aggressively kills background services. All three settings below are required for reliable clipboard sync.',
-      OemType.oneplus =>
-        'OxygenOS 15 has strict auto-launch and background activity restrictions. Enable all settings below.',
-      OemType.samsung =>
-        'One UI may restrict background activity. Enable the settings below for best performance.',
-      _ =>
-        'Your device may restrict background services. Enable the settings below for best performance.',
-    };
-  }
+  // ── Private ────────────────────────────────────────────────────────────
 
-  bool get requiresOemSetup =>
-      oemType == OemType.vivo ||
-      oemType == OemType.iqoo ||
-      oemType == OemType.oneplus;
-
-  // ── Permission list ───────────────────────────────────────────────────────
-
-  List<OemPermission> getRequiredPermissions() {
-    return switch (oemType) {
-      OemType.vivo || OemType.iqoo => [
-          OemPermission(
-            key: 'battery_opt',
-            label: 'Disable Battery Restrictions',
-            subtitle: 'Set to "Don\'t restrict" in OriginOS Security Center',
-            icon: Icons.battery_charging_full_rounded,
-            open: VivoCompat.openBatteryOptimization,
-          ),
-          OemPermission(
-            key: 'auto_start',
-            label: 'Enable Auto-Start',
-            subtitle: 'Allow SyncBridge to start in the background after reboot',
-            icon: Icons.autorenew_rounded,
-            open: () => VivoCompat.openAutoStartPermission('com.syncbridge'),
-          ),
-          OemPermission(
-            key: 'bg_refresh',
-            label: 'Allow Background Refresh',
-            subtitle: 'Enable background app refresh in OriginOS',
-            icon: Icons.refresh_rounded,
-            open: VivoCompat.openBackgroundAppRefresh,
-          ),
-        ],
-      OemType.oneplus => [
-          OemPermission(
-            key: 'battery_opt',
-            label: 'Disable Battery Optimization',
-            subtitle: 'Allow sync to run in background',
-            icon: Icons.battery_saver_rounded,
-            open: OneplusCompat.requestIgnoreBatteryOptimizations,
-          ),
-          OemPermission(
-            key: 'notifications',
-            label: 'Allow Notifications',
-            subtitle: 'Ensures the foreground service is visible to the system',
-            icon: Icons.notifications_active_rounded,
-            open: OneplusCompat.openAppDetails,
-          ),
-          OemPermission(
-            key: 'auto_start',
-            label: 'Enable Auto-Launch',
-            subtitle: 'Find SyncBridge in OxygenOS Auto-Launch Manager',
-            icon: Icons.autorenew_rounded,
-            open: OneplusCompat.openAutoLaunchSettings,
-          ),
-          OemPermission(
-            key: 'bg_activity',
-            label: 'Allow Background Activity',
-            subtitle: 'Permit background starts in App Details',
-            icon: Icons.refresh_rounded,
-            open: OneplusCompat.openAutoLaunchSettings,
-          ),
-        ],
-      _ => [
-          OemPermission(
-            key: 'battery_opt',
-            label: 'Disable Battery Optimization',
-            subtitle: 'Prevent Android from restricting SyncBridge',
-            icon: Icons.battery_charging_full_rounded,
-            open: OneplusCompat.requestIgnoreBatteryOptimizations,
-          ),
-          OemPermission(
-            key: 'notifications',
-            label: 'Allow Notifications',
-            subtitle: 'Required for keeping the sync service running',
-            icon: Icons.notifications_active_rounded,
-            open: OneplusCompat.openAppDetails,
-          ),
-        ],
-    };
-  }
-
-  // ── Settings launchers ────────────────────────────────────────────────────
-
-  Future<void> openAutoStartSettings() async {
-    return switch (oemType) {
-      OemType.vivo || OemType.iqoo =>
-        VivoCompat.openAutoStartPermission('com.syncbridge'),
-      OemType.oneplus => OneplusCompat.openAutoLaunchSettings(),
-      _ => OneplusCompat.openAutoLaunchSettings(), // uses app-details fallback
-    };
-  }
-
-  Future<void> openBatteryOptimizationSettings() async {
-    return switch (oemType) {
-      OemType.vivo || OemType.iqoo => VivoCompat.openBatteryOptimization(),
-      _ => OneplusCompat.requestIgnoreBatteryOptimizations(),
-    };
-  }
-
-  // ── Keepalive config ──────────────────────────────────────────────────────
-
-  KeepaliveConfig getKeepaliveConfig() {
-    return switch (oemType) {
-      OemType.vivo || OemType.iqoo => KeepaliveConfig.vivo,
-      OemType.oneplus => KeepaliveConfig.oneplus,
-      _ => KeepaliveConfig.stock,
-    };
+  static DeviceOem _detectOem(String brand) {
+    if (brand.contains('samsung')) return DeviceOem.samsung;
+    if (brand.contains('xiaomi') ||
+        brand.contains('redmi') ||
+        brand.contains('poco')) return DeviceOem.xiaomi;
+    if (brand.contains('oppo') || brand.contains('realme')) {
+      return DeviceOem.oppo;
+    }
+    if (brand.contains('vivo') || brand.contains('iqoo')) {
+      return DeviceOem.vivo;
+    }
+    if (brand.contains('oneplus')) return DeviceOem.oneplus;
+    if (brand.contains('huawei') || brand.contains('honor')) {
+      return DeviceOem.huawei;
+    }
+    return DeviceOem.generic;
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Riverpod Provider
+// Provider
 // ─────────────────────────────────────────────────────────────────────────────
 
 final oemCompatManagerProvider =

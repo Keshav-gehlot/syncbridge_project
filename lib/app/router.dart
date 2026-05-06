@@ -8,9 +8,7 @@ import '../features/file_transfer/screens/received_files_screen.dart';
 import '../features/file_transfer/file_transfer_page.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/onboarding/onboarding_page.dart';
-import '../features/onboarding/oem_onboarding_page.dart';
 import '../features/onboarding/oem_permissions_page.dart';
-import '../features/onboarding/vivo_onboarding_page.dart';
 import '../features/pairing/screens/pairing_screen.dart';
 import '../features/pairing/screens/discovery_screen.dart';
 import '../features/pairing/screens/qr_display_screen.dart';
@@ -30,14 +28,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'oem',
             builder: (context, state) => const OemPermissionsPage(),
-          ),
-          GoRoute(
-            path: 'oem-legacy',
-            builder: (context, state) => const OemOnboardingPage(),
-          ),
-          GoRoute(
-            path: 'vivo',
-            builder: (context, state) => const VivoOnboardingPage(),
           ),
         ],
       ),

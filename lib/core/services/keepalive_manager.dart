@@ -22,11 +22,10 @@ class KeepaliveManager {
 
     _eventChannel.receiveBroadcastStream().listen((dynamic event) {
       if (event is Map) {
-        final String? type = event['event'];
+        final String? type = event['event'] as String?;
         if (type == 'triggerReconnect') {
           _wsService.reconnect();
         } else if (type == 'heartbeat_ping') {
-          // Native service wants us to send a heartbeat over WS
           _sendWsHeartbeat();
         }
       }
@@ -36,8 +35,8 @@ class KeepaliveManager {
   }
 
   void _sendWsHeartbeat() {
-    // Implement actual heartbeat message sending if desired, 
-    // or just rely on the reconnect logic to keep socket alive.
+    // Heartbeat is handled by the WebSocketService's own timer;
+    // this hook exists for native-initiated pings.
   }
 
   Future<void> start() async {
@@ -48,37 +47,30 @@ class KeepaliveManager {
       await _controlChannel.invokeMethod('startKeepalive', {
         'intervalMs': config.heartbeatIntervalMs,
       });
-    } catch (e) {
-      // Ignore
-    }
+    } catch (_) {}
   }
 
   Future<void> stop() async {
     if (!Platform.isAndroid) return;
     try {
       await _controlChannel.invokeMethod('stopKeepalive');
-    } catch (e) {
-      // Ignore
-    }
+    } catch (_) {}
   }
 
-  /// Called when we receive a heartbeat from the peer to tell the native service
-  /// that the connection is still healthy.
-  void notifyHeartbeatReceived() {
-    // This could be used to reset native timers if needed
-  }
+  void notifyHeartbeatReceived() {}
 }
 
 final keepaliveManagerProvider = Provider<KeepaliveManager>((ref) {
   final ws = ref.watch(websocketServiceProvider);
-  final oem = ref.watch(oemCompatManagerProvider).maybeWhen(
+  final oemAsync = ref.watch(oemCompatManagerProvider);
+
+  final oem = oemAsync.maybeWhen(
     data: (mgr) => mgr,
     orElse: () => null,
   );
 
   if (oem == null) {
-    // Wait for OEM manager to be ready
-    return KeepaliveManager(ws, OemCompatManager.stockConfig());
+    return KeepaliveManager(ws, OemCompatManager.instance);
   }
 
   return KeepaliveManager(ws, oem);

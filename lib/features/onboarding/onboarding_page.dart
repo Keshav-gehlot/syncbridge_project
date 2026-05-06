@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../utils/oem/vivo_compat.dart';
-import '../../utils/oem/oneplus_compat.dart';
+import '../../utils/oem/oem_compat_manager.dart';
 import '../../app/theme.dart';
 
 class OnboardingPage extends StatefulWidget {
@@ -38,11 +37,18 @@ class _OnboardingPageState extends State<OnboardingPage>
 
   Future<void> _getStarted() async {
     setState(() => _loading = true);
-    final isVivo = await VivoCompat.isVivoDevice();
-    final isOnePlus = await OneplusCompat.isOnePlusDevice();
+    final mgr = await OemCompatManager.create();
+    
     if (mounted) {
       setState(() => _loading = false);
-      if (isVivo || isOnePlus) {
+      
+      final needsOemSetup = mgr.needsManualBatteryExemption || 
+                            mgr.needsAutoStartPermission || 
+                            mgr.oem != DeviceOem.generic;
+                            
+      // Let's route all Android devices through the OEM screen so they can at least see the Battery Optimization toggle.
+      // Or just if they have specific permissions. Let's check getRequiredPermissions() length.
+      if (mgr.getRequiredPermissions().isNotEmpty) {
         context.go('/onboarding/oem');
       } else {
         context.go('/pairing');
