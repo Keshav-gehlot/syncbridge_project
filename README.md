@@ -44,5 +44,18 @@ flutter build apk --release
 flutter run
 ```
 
+### Desktop test server (`desktop/`)
+A minimal Python WebSocket server for testing pairing and encrypted messages (ECDH P-256 → HKDF-SHA256 → AES-256-GCM).
+
+```bash
+cd desktop
+pip install -r requirements.txt
+python server.py --host 0.0.0.0 --port 8765   # asks y/N at the terminal before trusting a device
+python server.py --auto-accept                 # testing only: trusts any device on the network
+pip install -r requirements-dev.txt && python -m pytest -q tests
+```
+
+Known gap: the Android app currently uses a different wire format (camelCase types such as `pairConfirm`, and an untyped `{"payload": …}` envelope), so the app and this server don't interoperate yet. See AUTOPILOT.md.
+
 ## 📜 License
 Private Project - All rights reserved.

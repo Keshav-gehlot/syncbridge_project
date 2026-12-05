@@ -1,0 +1,20 @@
+name: desktop-server
+on:
+  push:
+    paths: ["desktop/**", ".github/workflows/desktop-server.yml"]
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/desktop-server.yml"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pyflakes server.py tests
+      - run: python -m pytest -q tests
