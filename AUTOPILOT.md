@@ -8,4 +8,4 @@
 - [ ] 6. Package the desktop app (Flutter desktop for Windows and Linux in CI).
 - [ ] 7. BLOCKED: needs Keshav – real Android phones (Vivo/OnePlus) — background-survival and OEM keepalive checks.
 ## Run log
-- 2026-12-06 (IST) · app · desktop server handler fix + input validation + pairing approval + 8 end-to-end tests + CI · see git log · tests: pass (8/8; all 8 fail on the old server) · skills: engineering:testing-strategy, anthropic-skills:ponytail · next: 2 · blockers: real phones for OEM checks
+- 2026-12-06 (IST) · app · desktop server handler fix + input validation + pairing approval + 8 end-to-end tests + CI · 94b61eb (main) · tests: pass (8/8; all 8 fail on the old server) · skills: engineering:testing-strategy, anthropic-skills:ponytail · next: 2 · blockers: real phones for OEM checks
