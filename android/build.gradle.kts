@@ -19,8 +19,10 @@ allprojects {
         afterEvaluate {
             if (project.plugins.hasPlugin("com.android.application") || project.plugins.hasPlugin("com.android.library")) {
                 configure<com.android.build.gradle.BaseExtension> {
-                    // Older plugins (file_picker 8) compile against API 34; their AndroidX deps need 36+.
-                    if (project.plugins.hasPlugin("com.android.library")) compileSdkVersion(36)
+                    // Raise plugins that still compile against API < 36 (their AndroidX deps need 36+),
+                    // but never lower one that already targets a newer API (permission_handler needs 37).
+                    val api = compileSdkVersion?.substringAfter("android-")?.substringBefore('.')?.toIntOrNull() ?: 0
+                    if (project.plugins.hasPlugin("com.android.library") && api < 36) compileSdkVersion(36)
                     compileOptions {
                         sourceCompatibility = JavaVersion.VERSION_17
                         targetCompatibility = JavaVersion.VERSION_17
