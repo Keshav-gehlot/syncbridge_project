@@ -1,0 +1,62 @@
+# Builds the Android app on every push to main (or on demand) and publishes the APK
+# as the rolling "apk-latest" GitHub release for test phones.
+name: Android APK
+
+on:
+  push:
+    branches: [main, "ccr-*"]
+    paths-ignore: ["desktop/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.2"
+          channel: stable
+          cache: true
+      # One debug keystore across runs, so each new APK installs over the last one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: syncbridge-debug-keystore-v1
+      - run: flutter pub get
+      - name: Analyze (errors and warnings fail; infos are reported)
+        run: flutter analyze --no-fatal-infos
+      - name: Tests
+        run: flutter test
+      - name: Build APK
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: syncbridge-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish rolling release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VERSION=$(grep -oP '^version:\s*\K\S+' pubspec.yaml)
+          SHORT=$(git rev-parse --short HEAD)
+          cp build/app/outputs/flutter-apk/app-release.apk "syncbridge-${VERSION%%+*}.apk"
+          sha256sum "syncbridge-${VERSION%%+*}.apk" > "syncbridge-${VERSION%%+*}.apk.sha256"
+          gh release delete apk-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create apk-latest --target "$GITHUB_SHA" --title "SyncBridge ${VERSION} (latest build, ${SHORT})" \
+            --notes "Built by ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Signed with the CI debug key." \
+            --latest "syncbridge-${VERSION%%+*}.apk" "syncbridge-${VERSION%%+*}.apk.sha256"

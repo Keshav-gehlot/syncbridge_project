@@ -3,32 +3,38 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // ── Brand Palette ──────────────────────────────────────────────
-  static const _indigo = Color(0xFF6366F1);
-  static const _indigoDark = Color(0xFF818CF8);
-  static const _teal = Color(0xFF2DD4BF);
-  static const _roseAccent = Color(0xFFF472B6);
+  // ── Brand palette: "patch cable" ───────────────────────────────
+  // Warm paper and graphite neutrals, one cable-orange accent kept to
+  // primary actions, and a deep teal for "linked". Replaces the old
+  // indigo/teal/rose on navy.
+  static const _cable = Color(0xFFC4501C);
+  static const _cableDark = Color(0xFFF08A4B);
+  static const _linkTeal = Color(0xFF2F6F6A);
+  static const _linkTealDark = Color(0xFF7CC4BC);
 
   // ── Surface tokens ─────────────────────────────────────────────
-  static const _lightSurface = Color(0xFFF1F5F9);
+  static const _lightSurface = Color(0xFFF4F2ED);
   static const _lightCard = Color(0xFFFFFFFF);
-  static const _darkSurface = Color(0xFF0A0F1E);      // deep navy
-  static const _darkCard = Color(0xFF131929);          // slate-card
-  static const _darkContainer = Color(0xFF1C2438);    // elevated dark
+  static const _darkSurface = Color(0xFF141516);      // graphite, not navy
+  static const _darkCard = Color(0xFF1B1C1E);
+  static const _darkContainer = Color(0xFF222325);
 
   // ─────────────────────────────────────────────────────────────
   static ThemeData get light {
     final cs = ColorScheme.fromSeed(
-      seedColor: _indigo,
-      secondary: _teal,
-      tertiary: _roseAccent,
+      seedColor: _cable,
+      primary: _cable,
+      secondary: _linkTeal,
+      tertiary: _linkTeal,
       brightness: Brightness.light,
+      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
       surface: _lightSurface,
+      onSurface: const Color(0xFF1D1E20),
       surfaceContainerLowest: const Color(0xFFFFFFFF),
-      surfaceContainerLow: const Color(0xFFF8FAFC),
-      surfaceContainer: const Color(0xFFF1F5F9),
-      surfaceContainerHigh: const Color(0xFFE2E8F0),
-      surfaceContainerHighest: const Color(0xFFCBD5E1),
+      surfaceContainerLow: const Color(0xFFF9F7F3),
+      surfaceContainer: const Color(0xFFEFECE6),
+      surfaceContainerHigh: const Color(0xFFE6E2DA),
+      surfaceContainerHighest: const Color(0xFFDCD7CE),
     );
 
     return _base(cs, isLight: true);
@@ -36,36 +42,41 @@ class AppTheme {
 
   static ThemeData get dark {
     final cs = ColorScheme.fromSeed(
-      seedColor: _indigoDark,
-      secondary: _teal,
-      tertiary: _roseAccent,
+      seedColor: _cableDark,
+      primary: _cableDark,
+      secondary: _linkTealDark,
+      tertiary: _linkTealDark,
       brightness: Brightness.dark,
+      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
       surface: _darkSurface,
-      surfaceContainerLowest: const Color(0xFF060B18),
+      onSurface: const Color(0xFFECEAE5),
+      surfaceContainerLowest: const Color(0xFF0F1011),
       surfaceContainerLow: _darkCard,
       surfaceContainer: _darkContainer,
-      surfaceContainerHigh: const Color(0xFF222D45),
-      surfaceContainerHighest: const Color(0xFF2A3650),
+      surfaceContainerHigh: const Color(0xFF2A2B2D),
+      surfaceContainerHighest: const Color(0xFF333436),
     );
 
     return _base(cs, isLight: false);
   }
 
   static ThemeData _base(ColorScheme cs, {required bool isLight}) {
-    final textTheme = GoogleFonts.interTextTheme(
+    // IBM Plex: an engineering face for a cable-between-devices tool.
+    // Bold, tightly tracked headings; regular weight stays quiet for text.
+    final textTheme = GoogleFonts.ibmPlexSansTextTheme(
       isLight ? ThemeData.light().textTheme : ThemeData.dark().textTheme,
     ).copyWith(
-      displayLarge: GoogleFonts.inter(
-        fontWeight: FontWeight.w800, letterSpacing: -1.5),
-      displayMedium: GoogleFonts.inter(
+      displayLarge: GoogleFonts.ibmPlexSans(
+        fontWeight: FontWeight.w700, letterSpacing: -1.5),
+      displayMedium: GoogleFonts.ibmPlexSans(
         fontWeight: FontWeight.w700, letterSpacing: -1.0),
-      headlineLarge: GoogleFonts.inter(
+      headlineLarge: GoogleFonts.ibmPlexSans(
         fontWeight: FontWeight.w700, letterSpacing: -0.5),
-      headlineMedium: GoogleFonts.inter(fontWeight: FontWeight.w700),
-      headlineSmall: GoogleFonts.inter(fontWeight: FontWeight.w600),
-      titleLarge: GoogleFonts.inter(fontWeight: FontWeight.w600),
-      titleMedium: GoogleFonts.inter(fontWeight: FontWeight.w600),
-      labelLarge: GoogleFonts.inter(fontWeight: FontWeight.w600, letterSpacing: 0.2),
+      headlineMedium: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w700),
+      headlineSmall: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600),
+      titleLarge: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600),
+      titleMedium: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600),
+      labelLarge: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600, letterSpacing: 0.2),
     );
 
     return ThemeData(
@@ -85,7 +96,7 @@ class AppTheme {
         systemOverlayStyle: isLight
             ? SystemUiOverlayStyle.dark
             : SystemUiOverlayStyle.light,
-        titleTextStyle: GoogleFonts.inter(
+        titleTextStyle: GoogleFonts.ibmPlexSans(
           fontSize: 18,
           fontWeight: FontWeight.w700,
           color: cs.onSurface,
@@ -96,7 +107,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
           side: BorderSide(
             color: isLight
                 ? cs.outlineVariant.withValues(alpha: 0.6)
@@ -112,22 +123,22 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: const StadiumBorder(),
           elevation: 0,
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
+          textStyle: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600, fontSize: 15),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: const StadiumBorder(),
           side: BorderSide(color: cs.outline.withValues(alpha: 0.5)),
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15),
+          textStyle: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600, fontSize: 15),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
+          textStyle: GoogleFonts.ibmPlexSans(fontWeight: FontWeight.w600),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -165,8 +176,8 @@ class AppTheme {
       // ── Snackbar ─────────────────────────────────────────────
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isLight ? const Color(0xFF1E293B) : cs.surfaceContainerHighest,
-        contentTextStyle: GoogleFonts.inter(
+        backgroundColor: isLight ? const Color(0xFF26272A) : cs.surfaceContainerHighest,
+        contentTextStyle: GoogleFonts.ibmPlexSans(
           color: isLight ? Colors.white : cs.onSurface,
           fontWeight: FontWeight.w500,
         ),
@@ -206,7 +217,7 @@ class AppTheme {
   }
 }
 
-/// Shared gradient for glassmorphism-style cards
+/// Shared fills for cards and icon tiles
 class AppGradients {
   static LinearGradient glassLight(Color base) => LinearGradient(
         begin: Alignment.topLeft,
@@ -226,15 +237,16 @@ class AppGradients {
         ],
       );
 
+  // One hue each, light to slightly deeper: reads as a solid fill with a little depth.
   static LinearGradient brand = const LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+    colors: [Color(0xFFCF5A24), Color(0xFFB54614)],
   );
 
   static LinearGradient teal = const LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2DD4BF), Color(0xFF06B6D4)],
+    colors: [Color(0xFF357A74), Color(0xFF2A625D)],
   );
 }

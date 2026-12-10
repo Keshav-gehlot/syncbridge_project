@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 import '../core/services/websocket_server_service.dart';
@@ -8,6 +9,8 @@ import '../core/services/keepalive_manager.dart';
 import '../features/clipboard/services/clipboard_service.dart';
 import '../features/file_transfer/services/file_transfer_service.dart';
 import '../core/constants/keys.dart';
+import '../core/providers/connection_provider.dart';
+import 'home_widget_sync.dart';
 import 'router.dart';
 import 'theme.dart';
 
@@ -20,10 +23,16 @@ class SyncBridgeApp extends ConsumerStatefulWidget {
 
 class _SyncBridgeAppState extends ConsumerState<SyncBridgeApp> {
   late StreamSubscription _intentDataStreamSubscription;
+  StreamSubscription<Uri?>? _widgetClicks;
 
   @override
   void initState() {
     super.initState();
+
+    // Home-screen widget: keep its status current and follow its shortcuts.
+    ref.listenManual(connectionStateNotifierProvider, (_, next) => HomeWidgetSync.push(next), fireImmediately: true);
+    _widgetClicks = HomeWidget.widgetClicked.listen((uri) => HomeWidgetSync.open(uri, ref.read(appRouterProvider)));
+    HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) => HomeWidgetSync.open(uri, ref.read(appRouterProvider)));
 
     // Listen for shared files while app is running in memory
     _intentDataStreamSubscription = ReceiveSharingIntent.instance.getMediaStream().listen((value) {
@@ -54,6 +63,7 @@ class _SyncBridgeAppState extends ConsumerState<SyncBridgeApp> {
   @override
   void dispose() {
     _intentDataStreamSubscription.cancel();
+    _widgetClicks?.cancel();
     super.dispose();
   }
 

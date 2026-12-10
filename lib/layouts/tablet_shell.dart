@@ -97,50 +97,76 @@ class _BottomNavLayout extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final mq = MediaQuery.of(context);
+    const barHeight = 68.0;
+    final barBottom = mq.padding.bottom + 12;
+    final glassBase = isDark ? cs.surfaceContainerHigh : cs.surfaceContainerLowest;
+
     return Stack(
       children: [
-        // Page content — padded so it doesn't go under the floating bar
+        // Page content runs under the floating bar so the glass has something to
+        // frost; the extra bottom inset makes lists pad their last row clear of it.
         Positioned.fill(
-          bottom: 90,
-          child: RepaintBoundary(child: child),
+          child: MediaQuery(
+            data: mq.copyWith(padding: mq.padding.copyWith(bottom: barBottom + barHeight + 12)),
+            child: RepaintBoundary(child: child),
+          ),
         ),
 
-        // Floating glassmorphic bottom bar
+        // Floating liquid-glass bar: frost + saturation boost, a faint sheen,
+        // and a specular rim that is brightest top-left.
         Positioned(
-          left: 12,
-          right: 12,
-          bottom: 16,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: Container(
-                height: 68,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? cs.surfaceContainerHigh.withValues(alpha: 0.85)
-                      : cs.surfaceContainerLowest.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: isDark ? 0.25 : 0.4),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: cs.shadow.withValues(alpha: 0.14),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+          left: 16,
+          right: 16,
+          bottom: barBottom,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(barHeight / 2),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: List.generate(_navItems.length, (i) {
-                    return _BottomNavItem(
-                      item: _navItems[i],
-                      isActive: activeIndex == i,
-                      onTap: () => onTap(i),
-                    );
-                  }),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(barHeight / 2),
+              child: BackdropFilter(
+                filter: ImageFilter.compose(
+                  outer: const ColorFilter.matrix(_saturate),
+                  inner: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                ),
+                child: CustomPaint(
+                  foregroundPainter: _GlassRimPainter(dark: isDark, radius: barHeight / 2),
+                  child: Container(
+                    height: barHeight,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    // Tint plus a diagonal sheen, as one gradient (BoxDecoration takes colour or gradient, not both).
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: const Alignment(0.2, 1),
+                        colors: [
+                          Color.alphaBlend(
+                            Colors.white.withValues(alpha: isDark ? 0.07 : 0.22),
+                            glassBase.withValues(alpha: isDark ? 0.62 : 0.66),
+                          ),
+                          glassBase.withValues(alpha: isDark ? 0.62 : 0.66),
+                        ],
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: List.generate(_navItems.length, (i) {
+                        return _BottomNavItem(
+                          item: _navItems[i],
+                          isActive: activeIndex == i,
+                          onTap: () => onTap(i),
+                        );
+                      }),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -149,6 +175,43 @@ class _BottomNavLayout extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Saturation ×1.5 for whatever shows through the glass.
+const List<double> _saturate = <double>[
+  1.394, -0.358, -0.036, 0, 0, //
+  -0.106, 1.142, -0.036, 0, 0, //
+  -0.106, -0.358, 1.464, 0, 0, //
+  0, 0, 0, 1, 0, //
+];
+
+/// One-pixel rim: bright where light would catch the top-left edge, fading
+/// toward the bottom-right, with a fainter return at the far corner.
+class _GlassRimPainter extends CustomPainter {
+  _GlassRimPainter({required this.dark, required this.radius});
+
+  final bool dark;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final hi = Colors.white.withValues(alpha: dark ? 0.28 : 0.85);
+    final lo = Colors.white.withValues(alpha: dark ? 0.05 : 0.22);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [hi, lo, hi.withValues(alpha: hi.a * 0.4)],
+        stops: const [0, 0.6, 1],
+      ).createShader(rect);
+    canvas.drawRRect(RRect.fromRectAndRadius(rect.deflate(0.5), Radius.circular(radius)), paint);
+  }
+
+  @override
+  bool shouldRepaint(_GlassRimPainter old) => old.dark != dark || old.radius != radius;
 }
 
 class _BottomNavItem extends StatelessWidget {
@@ -172,12 +235,12 @@ class _BottomNavItem extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutCubic,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutBack,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: isActive ? cs.primaryContainer : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_radius">24dp</dimen>
+    <color name="widget_surface">#F4F2ED</color>
+    <color name="widget_on_surface">#1D1E20</color>
+    <color name="widget_on_surface_variant">#5E605F</color>
+    <color name="widget_tonal">#E6E2DA</color>
+    <color name="widget_accent">#C4501C</color>
+    <color name="widget_on_accent">#FFFFFF</color>
+    <color name="widget_ok">#2F7A5B</color>
+    <string name="widget_description">Link status to your computer, with Clipboard and Send file shortcuts</string>
+    <string name="widget_not_linked">Not linked</string>
+    <string name="widget_open_to_pair">Open SyncBridge to pair a computer</string>
+    <string name="widget_clipboard">Clipboard</string>
+    <string name="widget_send">Send file</string>
+</resources>
