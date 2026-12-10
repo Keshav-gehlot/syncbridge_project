@@ -42,10 +42,6 @@ class _OnboardingPageState extends State<OnboardingPage>
     if (mounted) {
       setState(() => _loading = false);
       
-      final needsOemSetup = mgr.needsManualBatteryExemption || 
-                            mgr.needsAutoStartPermission || 
-                            mgr.oem != DeviceOem.generic;
-                            
       // Let's route all Android devices through the OEM screen so they can at least see the Battery Optimization toggle.
       // Or just if they have specific permissions. Let's check getRequiredPermissions() length.
       if (mgr.getRequiredPermissions().isNotEmpty) {
