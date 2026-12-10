@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.syncbridge"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // flutter_local_notifications 23 needs 37; Flutter 3.50 defaults to 36
     ndkVersion = flutter.ndkVersion
 
     // lintVital crashes inside android_alarm_manager_plus under AGP 9; lint still runs on demand.
