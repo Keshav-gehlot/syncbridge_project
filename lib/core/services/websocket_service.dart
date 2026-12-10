@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -261,6 +262,7 @@ class WebSocketService {
           : <String, dynamic>{};
 
       final payload = envelope['payload'];
+      final encrypted = payload is String && _encryptionKey != null;
       final payloadJson = payload is String ? _decryptPayload(payload) : rawText;
       final decodedPayload = jsonDecode(payloadJson);
       if (decodedPayload is! Map) {
@@ -268,6 +270,10 @@ class WebSocketService {
       }
 
       final message = SyncMessage.fromJson(Map<String, dynamic>.from(decodedPayload));
+      if (!shouldDeliver(message, encrypted: encrypted)) {
+        debugPrint('Dropped unencrypted ${message.runtimeType} from $deviceId (no paired session)');
+        return;
+      }
       if (message is HeartbeatMessage) {
         _heartbeatTimeoutTimers[deviceId]?.cancel();
       }
@@ -281,6 +287,18 @@ class WebSocketService {
       _handleSocketError(deviceId, error);
     }
   }
+
+  /// Security gate: anyone on the LAN can open a socket to port 8765, so only
+  /// the pairing handshake, heartbeats and disconnects may arrive unencrypted.
+  /// Everything else (clipboard, files, notifications, remote commands) needs
+  /// the ECDH session key, i.e. a paired device.
+  @visibleForTesting
+  static bool shouldDeliver(SyncMessage message, {required bool encrypted}) =>
+      encrypted ||
+      message is PairRequestMessage ||
+      message is PairConfirmMessage ||
+      message is HeartbeatMessage ||
+      message is DisconnectMessage;
 
   String? _decodeIncomingData(dynamic data) {
     if (data is String) {

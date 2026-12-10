@@ -13,7 +13,7 @@ final activeTransfersProvider = StreamProvider<Map<String, TransferProgress>>((r
 
 /// Derived: list sorted newest-first for display.
 final transferListProvider = Provider<List<TransferProgress>>((ref) {
-  final map = ref.watch(activeTransfersProvider).valueOrNull ?? {};
+  final map = ref.watch(activeTransfersProvider).value ?? {};
   final list = map.values.toList();
   list.sort((a, b) {
     // completed/failed sink to the bottom
@@ -26,6 +26,6 @@ final transferListProvider = Provider<List<TransferProgress>>((ref) {
 
 /// Derived: is any upload/download currently running?
 final hasActiveTransferProvider = Provider<bool>((ref) {
-  final map = ref.watch(activeTransfersProvider).valueOrNull ?? {};
+  final map = ref.watch(activeTransfersProvider).value ?? {};
   return map.values.any((t) => t.status == TransferStatus.active);
 });

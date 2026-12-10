@@ -88,7 +88,7 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
           MobileScanner(
             controller: _cameraController,
             onDetect: _handleQrDetect,
-            errorBuilder: (context, error, child) => Center(
+            errorBuilder: (context, error) => Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

@@ -13,6 +13,7 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
     <application
+        android:allowBackup="false"
         android:label="SyncBridge"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
@@ -48,9 +49,10 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Only the system (boot) and our own alarms send to this; not exported. -->
         <receiver android:name=".KeepaliveReceiver"
             android:enabled="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />

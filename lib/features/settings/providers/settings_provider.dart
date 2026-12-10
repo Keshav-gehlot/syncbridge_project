@@ -39,5 +39,5 @@ final settingsProvider =
 
 /// Convenience sync read — returns defaults while loading.
 final settingsSyncProvider = Provider<AppSettings>((ref) {
-  return ref.watch(settingsProvider).valueOrNull ?? const AppSettings();
+  return ref.watch(settingsProvider).value ?? const AppSettings();
 });

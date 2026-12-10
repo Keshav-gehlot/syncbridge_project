@@ -351,10 +351,10 @@ class FileTransferService {
     );
 
     await _notifications.show(
-      progress.fileId.hashCode,
-      'Receiving ${progress.filename}',
-      '${(progress.progress * 100).toStringAsFixed(1)}%',
-      NotificationDetails(android: android),
+      id: progress.fileId.hashCode,
+      title: 'Receiving ${progress.filename}',
+      body: '${(progress.progress * 100).toStringAsFixed(1)}%',
+      notificationDetails: NotificationDetails(android: android),
     );
   }
 
@@ -367,10 +367,10 @@ class FileTransferService {
     );
 
     await _notifications.show(
-      filename.hashCode,
-      'File Received',
-      '$filename saved to Downloads',
-      const NotificationDetails(android: android),
+      id: filename.hashCode,
+      title: 'File Received',
+      body: '$filename saved to Downloads',
+      notificationDetails: const NotificationDetails(android: android),
       payload: path,
     );
   }

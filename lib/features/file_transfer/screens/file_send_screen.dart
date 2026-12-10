@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../services/file_transfer_service.dart';
 
 class FileSendScreen extends ConsumerStatefulWidget {
@@ -12,19 +16,29 @@ class FileSendScreen extends ConsumerStatefulWidget {
 
 class _FileSendScreenState extends ConsumerState<FileSendScreen> {
   final List<PlatformFile> _selectedFiles = [];
+  final Map<PlatformFile, int?> _sizes = {};
   bool _isSending = false;
 
   Future<void> _pickFiles() async {
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: true,
-      withReadStream: true,
-    );
+    final picked = await FilePicker.pickFiles();
+    if (picked.isEmpty) return;
+    final sizes = {for (final f in picked) f: await f.length()};
+    if (!mounted) return;
+    setState(() {
+      _selectedFiles.addAll(picked);
+      _sizes.addAll(sizes);
+    });
+  }
 
-    if (result != null) {
-      setState(() {
-        _selectedFiles.addAll(result.files);
-      });
-    }
+  /// file_picker 13 hands back content:// URIs on Android; the transfer code
+  /// reads from a path, so copy those into the app cache first.
+  Future<(String, bool)> _localPath(PlatformFile file) async {
+    final direct = file.path;
+    if (direct != null) return (direct, false);
+    final dir = await getTemporaryDirectory();
+    final out = p.join(dir.path, 'outgoing_${DateTime.now().microsecondsSinceEpoch}_${p.basename(file.name)}');
+    await file.xFile.saveTo(out);
+    return (out, true);
   }
 
   Future<void> _sendFiles() async {
@@ -35,12 +49,17 @@ class _FileSendScreenState extends ConsumerState<FileSendScreen> {
 
     try {
       for (final file in List<PlatformFile>.from(_selectedFiles)) {
-        if (file.path != null) {
-          await service.sendFile(file.path!);
-          setState(() {
-            _selectedFiles.remove(file);
-          });
+        final (path, temporary) = await _localPath(file);
+        try {
+          await service.sendFile(path);
+        } finally {
+          if (temporary) await File(path).delete().catchError((_) => File(path));
         }
+        if (!mounted) return;
+        setState(() {
+          _selectedFiles.remove(file);
+          _sizes.remove(file);
+        });
       }
     } finally {
       if (mounted) setState(() => _isSending = false);
@@ -98,10 +117,10 @@ class _FileSendScreenState extends ConsumerState<FileSendScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.insert_drive_file_rounded),
                       title: Text(file.name),
-                      subtitle: Text(_formatBytes(file.size)),
+                      subtitle: Text(_sizes[file] == null ? 'Size unknown' : _formatBytes(_sizes[file]!)),
                       trailing: IconButton(
                         icon: const Icon(Icons.close_rounded),
-                        onPressed: _isSending ? null : () => setState(() => _selectedFiles.removeAt(index)),
+                        onPressed: _isSending ? null : () => setState(() => _sizes.remove(_selectedFiles.removeAt(index))),
                       ),
                     ),
                   );

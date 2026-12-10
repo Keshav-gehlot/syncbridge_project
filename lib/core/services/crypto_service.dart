@@ -76,8 +76,8 @@ class CryptoService {
     );
 
     final keyPair = generator.generateKeyPair();
-    final privateKey = keyPair.privateKey as ECPrivateKey;
-    final publicKey = keyPair.publicKey as ECPublicKey;
+    final privateKey = keyPair.privateKey;
+    final publicKey = keyPair.publicKey;
 
     final privateKeyPem = _encodePrivateKeyToPem(privateKey);
     final publicKeyPem = _encodePublicKeyToPem(publicKey);
