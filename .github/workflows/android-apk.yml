@@ -1,10 +1,13 @@
-# Builds the Android app on every push to main (or on demand) and publishes the APK
+# Flutter CI: `flutter analyze` + `flutter test` + release APK build on pushes to
+# main / ccr-* / sprint/** and on pull requests. Only pushes to main publish the APK
 # as the rolling "apk-latest" GitHub release for test phones.
 name: Android APK
 
 on:
   push:
     branches: [main, "ccr-*", "sprint/**"]
+    paths-ignore: ["desktop/**"]
+  pull_request:
     paths-ignore: ["desktop/**"]
   workflow_dispatch:
 
@@ -47,7 +50,7 @@ jobs:
           name: syncbridge-apk
           path: build/app/outputs/flutter-apk/app-release.apk
       - name: Publish rolling release
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
