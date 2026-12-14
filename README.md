@@ -52,6 +52,7 @@ cd desktop
 pip install -r requirements.txt
 python server.py --host 0.0.0.0 --port 8765   # asks y/N at the terminal before trusting a device
 python server.py --auto-accept                 # testing only: trusts any device on the network
+python server.py --receive-dir D:/Received     # where received files go (default ~/SyncBridge/Received)
 pip install -r requirements-dev.txt && python -m pytest -q tests
 ```
 

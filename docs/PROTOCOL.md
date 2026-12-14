@@ -55,9 +55,44 @@ desktop server currently speaks only the following messages:
 | `heartbeat` | `latencyMs` | both ways, every 15 s; 10 s timeout |
 | `disconnect` | `reason` | both ways |
 | `clipboardSync` | `content`, `format`, `sourceTag`, `direction` | both ways, encrypted |
+| `fileTransferStart` | `fileId`, `filename`, `size`, `chunkCount`, `checksum` (SHA-256 hex of the whole file) | app → desktop, encrypted |
+| `fileChunk` | `fileId`, `chunkIndex`, `data` (base64), `chunkChecksum` (SHA-256 hex of the chunk) | app → desktop, encrypted |
+| `fileTransferAck` | `fileId`, `lastReceivedChunk` (`-1` = none yet) | desktop → app, encrypted |
+| `fileTransferComplete` | `fileId`, `finalChecksum` | both ways, encrypted |
 
 The desktop server answers any other encrypted message with a `clipboardSync`
 echo. This is a test stub, and real handlers are later queue items.
+
+## Reliability (desktop server, 2026-12-15)
+
+- **Idle timeout.** A connection that sends nothing for 25 s (15 s heartbeat
+  interval plus the 10 s timeout) is closed with code 1001.
+- **Reconnect.** A device that pairs again with the same `deviceId` and the
+  same public key is trusted without asking the operator again; a different key
+  for a known `deviceId` is asked about like a new device. The trust store is
+  still in memory only (queue task 5).
+- **Files.** Chunks must arrive in order, each at most 1 MiB decoded, with a
+  matching `chunkChecksum`. Every `fileTransferStart` and `fileChunk` is
+  answered with `fileTransferAck` carrying the last contiguous chunk held: a
+  duplicate or out-of-order chunk changes nothing and tells the sender where
+  to continue. After a dropped connection, the sender repeats
+  `fileTransferStart` with the same `fileId`, `size`, `chunkCount` and
+  `checksum`, and continues after `lastReceivedChunk`. Resume state lives in
+  the server process: a server restart starts the file again. On
+  `fileTransferComplete` the whole file is checked against `checksum` and
+  `finalChecksum`; on a mismatch the partial data is deleted and the server
+  replies `{"type": "error", "error": "file_checksum", "fileId": …}`. Other
+  errors: `bad_file_start` (missing fields, over 2 GiB, or `chunkCount`
+  inconsistent with `size`), `unknown_file`, `bad_chunk`, `chunk_checksum`.
+  Only the last path component of `filename` is used, with unsafe characters
+  replaced; an existing name gets a ` (n)` suffix.
+- **Clipboard conflicts.** Last writer wins by the sender's `timestamp`; equal
+  timestamps go to the larger `deviceId`, so every side settles on the same
+  value. The server answers each `clipboardSync` with the value that won.
+  Sender clocks are trusted.
+
+Tests: `desktop/tests/test_reliability.py`. The Flutter app's side of resume
+(acting on `fileTransferAck`) is queue task 8.
 
 ## Keys and encryption
 

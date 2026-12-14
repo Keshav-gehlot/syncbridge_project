@@ -61,6 +61,10 @@ def run(coro):
 
 async def with_server(fn, **kw):
     server.TRUST_STORE.clear()
+    kw.setdefault("clipboard", server.Clipboard())
+    if "receive_dir" not in kw:
+        import tempfile
+        kw["receive_dir"] = tempfile.mkdtemp(prefix="syncbridge-test-")
     async with websockets.serve(server.make_handler(**kw), "127.0.0.1", 0) as srv:
         port = srv.sockets[0].getsockname()[1]
         async with websockets.connect(f"ws://127.0.0.1:{port}") as ws:
@@ -91,7 +95,7 @@ def test_pair_and_encrypted_round_trip():
     assert set(confirm) == set(fixture("pairConfirm", accepted=True))
     assert out["type"] == "clipboardSync"
     assert set(out) == set(fixture("clipboardSync"))
-    assert "clipboardSync" in out["content"]
+    assert out["content"] == "hi"      # the winning clipboard value comes back
     assert "phone-1" in server.TRUST_STORE
 
 
