@@ -323,7 +323,7 @@ class WebSocketService {
       return plaintext;
     }
     return jsonEncode(<String, dynamic>{
-      'type': 'encrypted',
+      'type': 'enc',
       'deviceId': message.deviceId,
       'payload': encrypt(plaintext),
     });
