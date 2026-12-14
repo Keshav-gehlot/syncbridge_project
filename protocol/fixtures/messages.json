@@ -1,0 +1,13 @@
+{
+  "_comment": "Canonical inner messages (docs/PROTOCOL.md). Every field the app's toJson() writes is present, so app round-trips must reproduce each one exactly.",
+  "messages": [
+    {"type": "pairRequest", "deviceId": "phone-test", "timestamp": 1765670400000, "deviceName": "Test phone", "publicKeyPem": "-----BEGIN PUBLIC KEY-----\nBNJcl6HpHon2ILtO7QbmEK0pGN/x1YJ0kXdSnonI+AqFhf9ijPpnCiJ909frUent\nsU9V/GVhJWYTPwL4AAYD5EE=\n-----END PUBLIC KEY-----", "nonce": "c3luY2JyaWRnZQ=="},
+    {"type": "pairConfirm", "deviceId": "DESKTOP-SERVER-001", "timestamp": 1765670400100, "accepted": true, "serverPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nBGCC053IO8j1Y1iA05M2JpKDuxi0tsY+rQ8WSXNlvoeHyFmcXHFmOunISFbunZVv\ndl1Yh2JVBHmfMVxO3L05BpA=\n-----END PUBLIC KEY-----"},
+    {"type": "pairConfirm", "deviceId": "DESKTOP-SERVER-001", "timestamp": 1765670400100, "accepted": false, "serverPublicKeyPem": ""},
+    {"type": "heartbeat", "deviceId": "phone-test", "timestamp": 1765670415000, "latencyMs": 0},
+    {"type": "disconnect", "deviceId": "phone-test", "timestamp": 1765670500000, "reason": "user_initiated"},
+    {"type": "clipboardSync", "deviceId": "DESKTOP-SERVER-001", "timestamp": 1765670420000, "content": "Echo from server: received clipboardSync", "format": "text/plain", "sourceTag": "desktop-echo", "direction": "desktop_to_android"}
+  ],
+  "envelope": {"type": "encrypted", "deviceId": "phone-test", "payload": "AAECAwQFBgcICQoL.fS/qOWVn3vlbhWWKYmmAJpwO71UDAtlN3lHSOQ6u2bq+a1+2YlQOaexsRtLSELLf7vMFQCh2y3aXOlAr48i0hw7cfcjoF8pwmzQHd510vxnBADsTI6jv+ApgTFyEa0ATpzQKrSbroiItuq+JaM4YbEDTTmJIZAulmc3t1coRT6/yuYvpHBFb0KcfDFNBdY8p30PeSEC/i/t9wCI8QrQvdGCC4tnoiJY/aJ/gIW67WBGZw5dMgxsnkKAZmQ=="},
+  "errors": ["bad_json", "bad_message", "bad_pair_request", "not_paired", "encryption_required", "decrypt_failed"]
+}

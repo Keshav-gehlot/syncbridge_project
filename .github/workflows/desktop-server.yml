@@ -1,9 +1,9 @@
 name: desktop-server
 on:
   push:
-    paths: ["desktop/**", ".github/workflows/desktop-server.yml"]
+    paths: ["desktop/**", "protocol/**", ".github/workflows/desktop-server.yml"]
   pull_request:
-    paths: ["desktop/**", ".github/workflows/desktop-server.yml"]
+    paths: ["desktop/**", "protocol/**", ".github/workflows/desktop-server.yml"]
 jobs:
   test:
     runs-on: ubuntu-latest

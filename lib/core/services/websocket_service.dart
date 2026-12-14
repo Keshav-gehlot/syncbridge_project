@@ -172,14 +172,16 @@ class WebSocketService {
       return; // No connected targets
     }
 
-    final plaintext = jsonEncode(message.toJson());
-    final encryptedPayload = _encryptPayload(plaintext);
-    final envelope = utf8.encode(
-      jsonEncode(<String, dynamic>{'payload': encryptedPayload}),
+    final key = _encryptionKey;
+    final frame = encodeFrame(
+      message,
+      encrypt: key == null
+          ? null
+          : (plaintext) => _cryptoService.encryptToBase64(plaintext: plaintext, key: key),
     );
 
     for (final channel in targets.values) {
-      channel.sink.add(envelope);
+      channel.sink.add(frame);
     }
   }
 
@@ -256,20 +258,27 @@ class WebSocketService {
         return;
       }
 
-      final envelopeDecoded = jsonDecode(rawText);
-      final envelope = envelopeDecoded is Map
-          ? Map<String, dynamic>.from(envelopeDecoded)
-          : <String, dynamic>{};
-
-      final payload = envelope['payload'];
-      final encrypted = payload is String && _encryptionKey != null;
-      final payloadJson = payload is String ? _decryptPayload(payload) : rawText;
-      final decodedPayload = jsonDecode(payloadJson);
-      if (decodedPayload is! Map) {
+      final key = _encryptionKey;
+      final frame = decodeFrame(
+        rawText,
+        decrypt: key == null
+            ? null
+            : (payload) => _cryptoService.decryptFromBase64(encrypted: payload, key: key),
+      );
+      if (frame == null) {
+        debugPrint('Ignored frame from $deviceId: $rawText');
         return;
       }
+      final encrypted = frame.encrypted;
 
-      final message = SyncMessage.fromJson(Map<String, dynamic>.from(decodedPayload));
+      final SyncMessage message;
+      try {
+        message = SyncMessage.fromJson(frame.json);
+      } on ArgumentError catch (e) {
+        // A newer peer may send types we don't know yet; that is not a broken link.
+        debugPrint('Ignored message from $deviceId: $e');
+        return;
+      }
       if (!shouldDeliver(message, encrypted: encrypted)) {
         debugPrint('Dropped unencrypted ${message.runtimeType} from $deviceId (no paired session)');
         return;
@@ -300,6 +309,67 @@ class WebSocketService {
       message is HeartbeatMessage ||
       message is DisconnectMessage;
 
+  /// Wire framing (docs/PROTOCOL.md). With a session key the message travels
+  /// as {"type":"encrypted","deviceId":…,"payload":"<b64 nonce>.<b64 ct||tag>"};
+  /// without one (pairing, early heartbeats) as the bare message JSON.
+  /// Always a text frame.
+  @visibleForTesting
+  static String encodeFrame(
+    SyncMessage message, {
+    String Function(String plaintext)? encrypt,
+  }) {
+    final plaintext = jsonEncode(message.toJson());
+    if (encrypt == null) {
+      return plaintext;
+    }
+    return jsonEncode(<String, dynamic>{
+      'type': 'encrypted',
+      'deviceId': message.deviceId,
+      'payload': encrypt(plaintext),
+    });
+  }
+
+  /// Inverse of [encodeFrame]. Returns null for frames to ignore: server
+  /// `error` replies, non-objects, and encrypted frames before a key exists.
+  /// Also reads the untyped `{"payload": …}` envelope of pre-v1 app builds.
+  @visibleForTesting
+  static ({Map<String, dynamic> json, bool encrypted})? decodeFrame(
+    String rawText, {
+    String Function(String payload)? decrypt,
+  }) {
+    final decoded = jsonDecode(rawText);
+    if (decoded is! Map) {
+      return null;
+    }
+    final frame = Map<String, dynamic>.from(decoded);
+    final type = frame['type'];
+    final payload = frame['payload'];
+
+    String? innerText;
+    var encrypted = false;
+    if (type == 'encrypted') {
+      if (payload is! String || decrypt == null) {
+        return null;
+      }
+      innerText = decrypt(payload);
+      encrypted = true;
+    } else if (type == null && payload is String) {
+      innerText = decrypt == null ? payload : decrypt(payload);
+      encrypted = decrypt != null;
+    } else if (type == 'error' || type is! String) {
+      return null;
+    }
+
+    if (innerText == null) {
+      return (json: frame, encrypted: false);
+    }
+    final inner = jsonDecode(innerText);
+    if (inner is! Map) {
+      return null;
+    }
+    return (json: Map<String, dynamic>.from(inner), encrypted: encrypted);
+  }
+
   String? _decodeIncomingData(dynamic data) {
     if (data is String) {
       return data;
@@ -308,24 +378,6 @@ class WebSocketService {
       return utf8.decode(data);
     }
     return null;
-  }
-
-  String _encryptPayload(String payload) {
-    final key = _encryptionKey;
-    if (key == null) {
-      return payload;
-    }
-
-    return _cryptoService.encryptToBase64(plaintext: payload, key: key);
-  }
-
-  String _decryptPayload(String payload) {
-    final key = _encryptionKey;
-    if (key == null) {
-      return payload;
-    }
-
-    return _cryptoService.decryptFromBase64(encrypted: payload, key: key);
   }
 
   void _handleSocketError(String deviceId, Object error) {

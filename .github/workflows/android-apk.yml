@@ -4,7 +4,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main, "ccr-*"]
+    branches: [main, "ccr-*", "sprint/**"]
     paths-ignore: ["desktop/**"]
   workflow_dispatch:
 

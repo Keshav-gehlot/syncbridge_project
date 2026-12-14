@@ -1,0 +1,10 @@
+{
+  "_comment": "Public test vectors only. The private scalars are derived from fixed labels and are not secret.",
+  "clientPrivateScalarHex": "1d6773a090ccdcbad11cf6c9778af2e66f849a89ddafb439c739706c1158683e",
+  "clientPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nBNJcl6HpHon2ILtO7QbmEK0pGN/x1YJ0kXdSnonI+AqFhf9ijPpnCiJ909frUent\nsU9V/GVhJWYTPwL4AAYD5EE=\n-----END PUBLIC KEY-----",
+  "desktopPrivateScalarHex": "f522581b4b825f822b8465b3d7336395f6f5bb2438c02143b2ec26ec0d510d78",
+  "desktopPublicKeyPem": "-----BEGIN PUBLIC KEY-----\nBGCC053IO8j1Y1iA05M2JpKDuxi0tsY+rQ8WSXNlvoeHyFmcXHFmOunISFbunZVv\ndl1Yh2JVBHmfMVxO3L05BpA=\n-----END PUBLIC KEY-----",
+  "sessionKeyHex": "fa4910d70995cf8ef08b60ad3cbe296c831a43d482836e9973b660bc91b01a7f",
+  "plaintext": "{\"type\":\"clipboardSync\",\"deviceId\":\"phone-test\",\"timestamp\":1765670400000,\"content\":\"héllo ✓\",\"format\":\"text/plain\",\"sourceTag\":\"test\",\"direction\":\"android_to_desktop\"}",
+  "encryptedPayload": "AAECAwQFBgcICQoL.fS/qOWVn3vlbhWWKYmmAJpwO71UDAtlN3lHSOQ6u2bq+a1+2YlQOaexsRtLSELLf7vMFQCh2y3aXOlAr48i0hw7cfcjoF8pwmzQHd510vxnBADsTI6jv+ApgTFyEa0ATpzQKrSbroiItuq+JaM4YbEDTTmJIZAulmc3t1coRT6/yuYvpHBFb0KcfDFNBdY8p30PeSEC/i/t9wCI8QrQvdGCC4tnoiJY/aJ/gIW67WBGZw5dMgxsnkKAZmQ=="
+}
